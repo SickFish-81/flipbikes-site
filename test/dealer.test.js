@@ -322,12 +322,11 @@ test("the invoice goes to the dealer's saved email; Craig's copy says it was pla
   assert.equal(db.orders[1009].emailed, true);
 });
 
-test("not enough stock: refused before the database is asked", async () => {
+test("stock doesn't limit a dealer order: made to order (7 Dec 2026)", async () => {
   db.stock["d-rings"] = 2;
   const r = await call({ cookie: sessionFor(A), body: ORDER_BODY() });
-  assert.equal(r.code, 409);
-  assert.match(r.body.error, /Only 2 of "D Rings"/);
-  assert.equal(rpcCalls.length, 0);
+  assert.notEqual(r.code, 409);
+  assert.equal(rpcCalls.length, 1);
 });
 
 test("the database's own refusal is shown to the dealer", async () => {

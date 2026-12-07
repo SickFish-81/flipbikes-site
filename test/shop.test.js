@@ -422,10 +422,9 @@ test("checkout: rejects unknown products, bad quantities, bad countries, empty c
   assert.equal(calls.filter((c) => c.url.startsWith("https://api.stripe.com/")).length, 0);
 });
 
-test("checkout: refuses when asking for more than is in stock, and says how many are left", async () => {
+test("checkout: more than the stock count still goes through (made to order, 7 Dec 2026)", async () => {
   const r = await post(checkout, order({ items: [{ sku: "d-rings", qty: 2 }] }));
-  assert.equal(r.code, 409);
-  assert.match(r.body.error, /only 1/);
+  assert.equal(r.code, 200);
 });
 
 test("checkout: a product with no stock row is treated as untracked, not sold out", async () => {
@@ -505,7 +504,7 @@ test("quote: gives the cart page a live shipping price, using the same logic as 
 });
 
 // ---- /api/shop
-test("shop: reports disabled until Stripe is configured, enabled after, with stock", async () => {
+test("shop: reports disabled until Stripe is configured, enabled after; stock never shown", async () => {
   delete process.env.STRIPE_SECRET_KEY;
   let r = res(); await shop({ method: "GET" }, r);
   assert.equal(r.body.enabled, false);
@@ -514,7 +513,8 @@ test("shop: reports disabled until Stripe is configured, enabled after, with sto
   r = res(); await shop({ method: "GET" }, r);
   assert.equal(r.body.enabled, true);
   assert.equal(r.body.addressSearch, false);
-  assert.equal(r.body.products.find((p) => p.sku === "flip-g3").stock, 5);
+  // Stock isn't shown on the website (7 Dec 2026), even for a SKU with a count.
+  assert.equal(r.body.products.find((p) => p.sku === "flip-g3").stock, null);
   assert.equal(r.body.products.find((p) => p.sku === "tie-downs").stock, null);
 
   process.env.GOOGLE_MAPS_API_KEY = "gkey";

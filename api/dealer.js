@@ -24,9 +24,9 @@
 // GET ?invoice=1012             your invoice as a PDF
 
 import { business } from "./_lib/business.js";
-import { bySku, PRODUCTS } from "./_lib/catalog.js";
+import { PRODUCTS } from "./_lib/catalog.js";
 import {
-  dbConfigured, getStock, dealerByEmail, dealerById, codesSince, insertCode, liveCode, patchCode,
+  dbConfigured, dealerByEmail, dealerById, codesSince, insertCode, liveCode, patchCode,
   dealerPriceList, createDealerOrder, dealerOrders, tradeOrderByInvoice, signedInBefore,
 } from "./_lib/db.js";
 import {
@@ -230,24 +230,8 @@ async function order(d, b, res) {
   if (items.length === 0) return res.status(400).json({ error: "Add at least one product." });
   const t = b.deliver_to || {};
 
-  // Same stock check as the website, and the same fail-open: if stock can't
-  // be read, take the order rather than turn a dealer away.
-  try {
-    const stock = await getStock();
-    for (const i of items) {
-      if (Object.hasOwn(stock, i.sku) && stock[i.sku] < i.qty) {
-        const name = bySku.get(i.sku)?.name || i.sku;
-        const left = stock[i.sku];
-        return res.status(409).json({
-          error: left > 0
-            ? `Only ${left} of "${name}" in stock right now. Order fewer, or get in touch and we'll sort it.`
-            : `"${name}" is out of stock right now. Get in touch and we'll let you know when it's back.`,
-        });
-      }
-    }
-  } catch (err) {
-    console.error("dealer order: stock check failed; allowing:", err.message);
-  }
+  // No stock check, as on the website (7 Dec 2026): made to order, so a
+  // dealer's order is never refused for stock.
 
   // Freight is quoted HERE, now, for this exact box and address — never taken
   // from the dealer's browser.

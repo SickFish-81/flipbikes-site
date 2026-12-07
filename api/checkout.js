@@ -11,7 +11,6 @@
 // rather than asked for again there. Prices, shipping and the stock check all
 // happen HERE — nothing the browser says about money is trusted.
 
-import { dbConfigured, getStock } from "./_lib/db.js";
 import { priceOrder, clean } from "./_lib/order.js";
 
 export default async function handler(req, res) {
@@ -49,25 +48,9 @@ export default async function handler(req, res) {
   if (order.error) return res.status(order.status || 400).json({ error: order.error });
   const { lines, address, shipping } = order;
 
-  // Stock check. Fails OPEN: if we can't read stock we'd rather take the
-  // order than lose a sale to a database hiccup. Craig sees it either way.
-  if (dbConfigured()) {
-    try {
-      const stock = await getStock();
-      for (const { product, qty } of lines) {
-        if (Object.hasOwn(stock, product.sku) && stock[product.sku] < qty) {
-          const left = stock[product.sku];
-          return res.status(409).json({
-            error: left > 0
-              ? `Sorry, only ${left} of "${product.name}" left in stock.`
-              : `Sorry, "${product.name}" is out of stock.`,
-          });
-        }
-      }
-    } catch (err) {
-      console.error("Stock check failed; allowing checkout:", err.message);
-    }
-  }
+  // No stock check (7 Dec 2026): chocks are made to order, so an order is
+  // never refused for stock. The webhook still takes the count down when it's
+  // paid, floored at zero, so Craig can see what's been sold.
 
   const host = req.headers["x-forwarded-host"] || req.headers.host;
   const origin = process.env.SITE_URL?.replace(/\/+$/, "") || `https://${host}`;
